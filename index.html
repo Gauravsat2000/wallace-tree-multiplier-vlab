@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wallace Tree &amp; Carry-Save Multiplier — Virtual Lab (EEM713)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="vlab-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-badge">EEM713</div>
+        <div>
+          <h1>Fast Multiplication: Carry-Save &amp; Wallace Tree</h1>
+          <p class="subtitle">Computer Architecture Virtual Lab &bull; Problem Statement 10 &bull; Roll No. 2301373 (S.No. 19)</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="meta-pill">Interactive Simulator</span>
+        <span class="meta-pill meta-pill-alt">n = 4 to 8 bits</span>
+      </div>
+    </div>
+    <nav class="vlab-nav" role="tablist" aria-label="Virtual Lab Sections">
+      <button class="nav-tab active" data-tab="theory" role="tab" aria-selected="true">1. Theory</button>
+      <button class="nav-tab" data-tab="procedure" role="tab" aria-selected="false">2. Procedure</button>
+      <button class="nav-tab" data-tab="pretest" role="tab" aria-selected="false">3. Pre-Test</button>
+      <button class="nav-tab" data-tab="simulation" role="tab" aria-selected="false">4. Simulation</button>
+      <button class="nav-tab" data-tab="posttest" role="tab" aria-selected="false">5. Post-Test</button>
+    </nav>
+  </header>
+
+  <main class="vlab-main">
+    <!-- ==================== 1. THEORY ==================== -->
+    <section id="tab-theory" class="tab-panel active" role="tabpanel">
+      <div class="card">
+        <h2>Aim</h2>
+        <p>
+          To understand and visualize how <em>n</em> &times; <em>n</em> unsigned binary multiplication (<em>n</em> = 4 to 8) is accelerated using
+          <strong>Carry-Save Adders (CSAs)</strong> arranged in a <strong>Wallace Tree</strong>, and to compare its stage count and
+          propagation delay against <strong>Sequential Shift-and-Add</strong> and <strong>Array Multiplier</strong> architectures.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>1. Partial Product Generation</h3>
+          <p>
+            Given an <em>n</em>-bit unsigned multiplicand <em>A</em> = (a<sub>n-1</sub>&hellip;a<sub>0</sub>)<sub>2</sub> and an <em>n</em>-bit unsigned multiplier <em>B</em> = (b<sub>n-1</sub>&hellip;b<sub>0</sub>)<sub>2</sub>,
+            each partial product bit is generated in parallel using <em>n</em><sup>2</sup> two-input <strong>AND gates</strong>:
+          </p>
+          <div class="formula-box">
+            p<sub>j,i</sub> = a<sub>i</sub> &middot; b<sub>j</sub> &nbsp;&nbsp;(placed at bit weight 2<sup>i+j</sup>, for 0 &le; i, j &lt; n)
+          </div>
+          <p>
+            This forms an <em>n</em>-row partial-product matrix spanning columns 0 to 2<em>n</em>&minus;2. Summing these <em>n</em> rows using conventional
+            carry-propagate adders sequentially takes <em>O</em>(<em>n</em>) full-adder delays.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>2. Carry-Save Adders (3:2 &amp; 2:2 Counters)</h3>
+          <p>
+            A <strong>Carry-Save Adder (CSA)</strong> breaks the carry propagation chain by treating carries as a separate output vector
+            shifted left by one bit position:
+          </p>
+          <ul class="clean-list">
+            <li>
+              <span class="badge badge-fa">3:2 Counter (Full Adder)</span> Takes 3 bits of equal weight 2<sup>k</sup> and outputs
+              1 <strong>Sum</strong> bit at weight 2<sup>k</sup> and 1 <strong>Carry</strong> bit at weight 2<sup>k+1</sup>:
+              <br /><code>S = x &oplus; y &oplus; z</code>, &nbsp;<code>C = (x&middot;y) | (y&middot;z) | (x&middot;z)</code>
+            </li>
+            <li>
+              <span class="badge badge-ha">2:2 Counter (Half Adder)</span> Takes 2 bits of equal weight 2<sup>k</sup> and outputs
+              1 <strong>Sum</strong> bit at weight 2<sup>k</sup> and 1 <strong>Carry</strong> bit at weight 2<sup>k+1</sup>:
+              <br /><code>S = x &oplus; y</code>, &nbsp;<code>C = x &middot; y</code>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>3. Wallace Tree Parallel Reduction</h3>
+        <p>
+          Proposed by Chris Wallace (1964), a <strong>Wallace Tree</strong> arranges CSAs in parallel levels to reduce the height of
+          the partial-product matrix by a factor of roughly 3/2 per level until every column has at most <strong>2 bits</strong>:
+        </p>
+        <div class="steps-flow">
+          <div class="flow-step">
+            <div class="flow-num">1</div>
+            <div>
+              <strong>Generate Matrix</strong>
+              <p>Compute all <em>n</em><sup>2</sup> partial products <em>a<sub>i</sub>&middot;b<sub>j</sub></em> in 1 <em>T</em><sub>AND</sub>.</p>
+            </div>
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step">
+            <div class="flow-num">2</div>
+            <div>
+              <strong>Reduce in Parallel</strong>
+              <p>Group columns into 3:2 FAs and 2:2 HAs. Each level takes 1 <em>T</em><sub>FA</sub> regardless of bit width.</p>
+            </div>
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step">
+            <div class="flow-num">3</div>
+            <div>
+              <strong>Final CPA</strong>
+              <p>Add the remaining 2 rows using a Carry-Propagate Adder to obtain the 2<em>n</em>-bit product.</p>
+            </div>
+          </div>
+        </div>
+
+        <h4 class="mt-16">Delay Comparison (in Full-Adder Delay Units, <em>T</em><sub>FA</sub>)</h4>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Multiplier Architecture</th>
+                <th>Reduction / Addition Stages</th>
+                <th>Critical Path Delay (approx.)</th>
+                <th>Scaling</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Sequential Shift-and-Add</strong></td>
+                <td><em>n</em> clock cycles (each with <em>n</em>-bit add + shift)</td>
+                <td><em>n</em> &times; <em>n</em> = <em>n</em><sup>2</sup> <em>T</em><sub>FA</sub> (ripple)</td>
+                <td><em>O</em>(<em>n</em><sup>2</sup>) / <em>O</em>(<em>n</em>) cycles</td>
+              </tr>
+              <tr>
+                <td><strong>Array Multiplier</strong></td>
+                <td><em>n</em> &minus; 1 rows of <em>n</em>-bit CSAs + final ripple</td>
+                <td>(2<em>n</em> &minus; 2) <em>T</em><sub>FA</sub></td>
+                <td><em>O</em>(<em>n</em>)</td>
+              </tr>
+              <tr class="highlight-row">
+                <td><strong>Wallace Tree Multiplier</strong></td>
+                <td><em>L</em> &approx; &lceil;log<sub>3/2</sub>(<em>n</em>/2)&rceil; CSA levels + 1 CPA</td>
+                <td>(<em>L</em> + (2<em>n</em> &minus; 1)) <em>T</em><sub>FA</sub> (or <em>L</em> + &lceil;log<sub>2</sub>(2<em>n</em>)&rceil; with fast CPA)</td>
+                <td><em>O</em>(log <em>n</em>) reduction</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card cta-card">
+        <div>
+          <h3>Ready to start?</h3>
+          <p>Review the step-by-step lab procedure or jump straight into the Pre-Test quiz.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-secondary" data-goto="procedure">Read Procedure</button>
+          <button class="btn btn-primary" data-goto="simulation">Launch Simulation &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. PROCEDURE ==================== -->
+    <section id="tab-procedure" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <h2>Lab Procedure</h2>
+        <p class="lead">Follow these steps to perform the Wallace Tree multiplication experiment:</p>
+        <ol class="procedure-list">
+          <li>
+            <strong>Complete the Pre-Test:</strong> Navigate to the <em>Pre-Test</em> tab and answer the 5 conceptual questions to establish your baseline understanding.
+          </li>
+          <li>
+            <strong>Select Operand Width (<em>n</em>):</strong> In the <em>Simulation</em> tab, choose a bit width from <em>n</em> = 4 to <em>n</em> = 8 bits.
+          </li>
+          <li>
+            <strong>Enter Operands (<em>A</em> and <em>B</em>):</strong> Enter unsigned integers in either <strong>Decimal</strong> or <strong>Binary</strong> format (both fields stay synchronized), or click one of the <strong>3 Verified Test Case Presets</strong>.
+          </li>
+          <li>
+            <strong>Initialize the Dot Diagram:</strong> Click <strong>Initialize / Generate</strong> to view Level 0&mdash;the <em>n</em> &times; <em>n</em> partial-product dot matrix. Hover over any dot to inspect its bit indices (<em>a<sub>i</sub>&middot;b<sub>j</sub></em>) and bit value.
+          </li>
+          <li>
+            <strong>Step Through Reduction Levels:</strong> Click <strong>Next Step</strong> repeatedly to watch how <strong>3:2 Full Adders</strong> (blue groups) and <strong>2:2 Half Adders</strong> (amber groups) compress the matrix level by level until every column has at most 2 dots.
+          </li>
+          <li>
+            <strong>Observe the Final CPA Stage:</strong> On the final step, observe the 2-row Carry-Propagate Adder compute the 2<em>n</em>-bit product and verify it against <em>A</em> &times; <em>B</em>.
+          </li>
+          <li>
+            <strong>Analyze Metrics &amp; Delay Comparison:</strong> Inspect the total reduction levels, 3:2/2:2 counter counts, and the delay comparison table and chart against Shift-and-Add and Array multipliers.
+          </li>
+          <li>
+            <strong>Take the Post-Test:</strong> Complete the 5-question <em>Post-Test</em> quiz to verify your mastery of Carry-Save and Wallace Tree concepts.
+          </li>
+        </ol>
+        <div class="btn-group mt-16">
+          <button class="btn btn-secondary" data-goto="pretest">Go to Pre-Test</button>
+          <button class="btn btn-primary" data-goto="simulation">Open Simulation &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. PRE-TEST ==================== -->
+    <section id="tab-pretest" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <div class="quiz-header">
+          <div>
+            <h2>Pre-Test: Self-Check Quiz</h2>
+            <p>Answer all 5 questions before running the simulation, then click <strong>Submit Pre-Test</strong>.</p>
+          </div>
+          <div id="pretest-score-badge" class="score-badge hidden"></div>
+        </div>
+        <div id="pretest-container" class="quiz-container"></div>
+        <div class="quiz-actions">
+          <button id="submit-pretest" class="btn btn-primary">Submit Pre-Test</button>
+          <button id="reset-pretest" class="btn btn-secondary">Reset Quiz</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. SIMULATION ==================== -->
+    <section id="tab-simulation" class="tab-panel" role="tabpanel">
+      <!-- Control Panel -->
+      <div class="card control-card">
+        <div class="control-grid">
+          <div class="control-group">
+            <label for="bit-width">Operand Width (<em>n</em> bits)</label>
+            <select id="bit-width">
+              <option value="4" selected>4 &times; 4 bits (max 15)</option>
+              <option value="5">5 &times; 5 bits (max 31)</option>
+              <option value="6">6 &times; 6 bits (max 63)</option>
+              <option value="7">7 &times; 7 bits (max 127)</option>
+              <option value="8">8 &times; 8 bits (max 255)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="input-a-dec">Multiplicand <em>A</em> (Dec / Bin)</label>
+            <div class="dual-input">
+              <input type="number" id="input-a-dec" min="0" max="15" value="13" aria-label="Multiplicand A decimal" />
+              <input type="text" id="input-a-bin" value="1101" maxlength="4" class="mono-input" aria-label="Multiplicand A binary" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="input-b-dec">Multiplier <em>B</em> (Dec / Bin)</label>
+            <div class="dual-input">
+              <input type="number" id="input-b-dec" min="0" max="15" value="11" aria-label="Multiplier B decimal" />
+              <input type="text" id="input-b-bin" value="1011" maxlength="4" class="mono-input" aria-label="Multiplier B binary" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Verified Test Cases (Presets)</label>
+            <div class="preset-btns">
+              <button class="btn btn-chip" data-preset="0" title="4-bit: 13 × 11 = 143">TC1: 13&times;11 (4b)</button>
+              <button class="btn btn-chip" data-preset="1" title="6-bit: 45 × 37 = 1665">TC2: 45&times;37 (6b)</button>
+              <button class="btn btn-chip" data-preset="2" title="8-bit: 213 × 179 = 38127">TC3: 213&times;179 (8b)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="input-error" class="error-banner hidden"></div>
+
+        <div class="sim-toolbar">
+          <div class="btn-group">
+            <button id="btn-init" class="btn btn-primary">Initialize Matrix</button>
+            <button id="btn-prev" class="btn btn-secondary" disabled>&larr; Prev Step</button>
+            <button id="btn-next" class="btn btn-accent">Next Step &rarr;</button>
+            <button id="btn-run-all" class="btn btn-secondary">Run All Levels</button>
+            <button id="btn-reset" class="btn btn-ghost">Reset</button>
+          </div>
+          <div class="step-indicator">
+            Stage: <strong id="stage-label">Level 0 (Partial Products)</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legend & Live Inspector -->
+      <div class="legend-bar">
+        <div class="legend-items">
+          <span class="legend-item"><span class="dot-sample dot-pp">1</span> Partial Product (<em>a<sub>i</sub>&middot;b<sub>j</sub></em>)</span>
+          <span class="legend-item"><span class="dot-sample dot-fa">S</span> 3:2 Full Adder Group</span>
+          <span class="legend-item"><span class="dot-sample dot-ha">S</span> 2:2 Half Adder Group</span>
+          <span class="legend-item"><span class="dot-sample dot-wire">1</span> Pass-through Wire</span>
+          <span class="legend-item"><span class="dot-sample dot-carry">C</span> Carry-out (shifted +1 col)</span>
+        </div>
+        <div id="dot-inspector" class="dot-inspector">Hover over any dot to inspect its origin &amp; value.</div>
+      </div>
+
+      <!-- Dot Diagrams Container -->
+      <div id="levels-container" class="levels-container"></div>
+
+      <!-- Final CPA & Product Card -->
+      <div id="cpa-card" class="card cpa-card hidden">
+        <div class="cpa-header">
+          <h3>Final Stage: Carry-Propagate Adder (CPA) &amp; Verification</h3>
+          <span id="verify-badge" class="verify-badge">Verified &check;</span>
+        </div>
+        <div id="cpa-visual" class="cpa-visual"></div>
+        <div id="product-summary" class="product-summary"></div>
+      </div>
+
+      <!-- Metrics & Delay Comparison -->
+      <div class="grid-2 mt-16">
+        <div class="card">
+          <h3>Reduction Statistics (<em>n</em> = <span id="stat-n">4</span> bits)</h3>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-val" id="stat-levels">0</div>
+              <div class="stat-lbl">CSA Reduction Levels</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val" id="stat-fa">0</div>
+              <div class="stat-lbl">3:2 Counters (Full Adders)</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val" id="stat-ha">0</div>
+              <div class="stat-lbl">2:2 Counters (Half Adders)</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val" id="stat-cpa">8</div>
+              <div class="stat-lbl">Final CPA Width (bits)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Architecture Delay Comparison (<em>n</em> = <span id="comp-n">4</span>)</h3>
+          <div class="table-wrap">
+            <table class="data-table compact">
+              <thead>
+                <tr>
+                  <th>Architecture</th>
+                  <th>Stages / Cycles</th>
+                  <th>Est. Delay (<em>T</em><sub>FA</sub>)</th>
+                  <th>Speedup vs Shift-Add</th>
+                </tr>
+              </thead>
+              <tbody id="comparison-tbody"></tbody>
+            </table>
+          </div>
+          <div id="delay-chart" class="delay-chart"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. POST-TEST ==================== -->
+    <section id="tab-posttest" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <div class="quiz-header">
+          <div>
+            <h2>Post-Test: Self-Check Quiz</h2>
+            <p>Test your understanding after completing the simulation, then click <strong>Submit Post-Test</strong>.</p>
+          </div>
+          <div id="posttest-score-badge" class="score-badge hidden"></div>
+        </div>
+        <div id="posttest-container" class="quiz-container"></div>
+        <div class="quiz-actions">
+          <button id="submit-posttest" class="btn btn-primary">Submit Post-Test</button>
+          <button id="reset-posttest" class="btn btn-secondary">Reset Quiz</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="vlab-footer">
+    <p>EEM713 Computer Architecture Virtual Lab &bull; Problem 10: Fast Multiplication (Carry-Save &amp; Wallace Tree) &bull; Gaurav Satsangi (2301373)</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
